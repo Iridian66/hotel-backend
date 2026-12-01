@@ -187,4 +187,65 @@ public class ReservationController {
                 HttpStatus.CREATED
         );
     }
+
+    @PutMapping("/{id}")
+    @Operation(
+            summary = "Update an existing reservation",
+            description = "Updates a reservation and its room details by ID."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Reservation updated successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid reservation information"),
+            @ApiResponse(responseCode = "401", description = "Authentication required"),
+            @ApiResponse(responseCode = "403", description = "Access forbidden"),
+            @ApiResponse(responseCode = "404", description = "Reservation not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
+    public ResponseEntity<Reservation> update(
+
+            @Parameter(
+                    description = "ID of the reservation to update",
+                    example = "1",
+                    required = true
+            )
+            @PathVariable("id") int reservationId,
+
+            @org.springframework.web.bind.annotation.RequestBody
+            Reservation reservation
+
+    ) {
+
+        return reservationService.update(reservationId, reservation)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(
+            summary = "Delete a reservation by ID",
+            description = "Deletes an existing reservation and its associated details."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Reservation deleted successfully"),
+            @ApiResponse(responseCode = "401", description = "Authentication required"),
+            @ApiResponse(responseCode = "403", description = "Access forbidden"),
+            @ApiResponse(responseCode = "404", description = "Reservation not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
+    public ResponseEntity<Void> delete(
+            @Parameter(
+                    description = "ID of the reservation to delete",
+                    example = "1",
+                    required = true
+            )
+            @PathVariable("id") int reservationId
+    ) {
+        if (reservationService.delete(reservationId)) {
+            return ResponseEntity.ok().build();
+        }
+
+        return ResponseEntity.notFound().build();
+    }
+
+
 }

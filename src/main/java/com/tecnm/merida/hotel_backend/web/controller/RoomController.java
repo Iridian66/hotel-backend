@@ -112,8 +112,9 @@ public class RoomController {
                                             {
                                                "name" : "Habitacion 101 Deluxe",
                                                "roomTypeId" : 1,
-                                               "price" : 1800.00,
+                                               "price" : 1800,
                                                "capacity" : 3,
+                                               "availability": 5,
                                                "active" : true
                                             }
                                             """

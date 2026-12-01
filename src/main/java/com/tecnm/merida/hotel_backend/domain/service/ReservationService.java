@@ -44,6 +44,36 @@ public class ReservationService {
 
         return reservacionRepository.save(reservation);
     }
+    @Transactional
+    public Optional<Reservation> update(
+            int id,
+            Reservation reservation
+    ) {
+
+        if (id <= 0) {
+            throw new IllegalArgumentException(
+                    "Reservation ID must be greater than zero"
+            );
+        }
+
+        validateReservation(reservation);
+
+        return reservacionRepository.update(id, reservation);
+    }
+
+    @Transactional
+    public boolean delete(int id) {
+
+        if (id <= 0) {
+            throw new IllegalArgumentException(
+                    "Reservation ID must be greater than zero"
+            );
+        }
+
+        return reservacionRepository.delete(id);
+    }
+
+
 
     private void validateReservation(Reservation reservation) {
 

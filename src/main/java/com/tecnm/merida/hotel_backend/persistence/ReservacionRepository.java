@@ -21,6 +21,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 
 @Repository
 public class ReservacionRepository {
@@ -67,6 +71,8 @@ public class ReservacionRepository {
 
     @Transactional
     public Reservation save(Reservation reservation) {
+
+
 
         // 1. Comprobar que el huésped exista
         Huesped huesped = huespedCrudRepository
@@ -128,5 +134,132 @@ public class ReservacionRepository {
 
         // 6. Convertir el resultado al modelo de dominio
         return reservationMapper.toReservation(saved);
+    }
+    @Transactional
+    public Optional<Reservation> update(int id, Reservation reservation) {
+
+        // 1. Buscar la reservación existente
+        Optional<Reservacion> optionalReservacion =
+                reservacionCrudRepository.findById(id);
+
+        if (optionalReservacion.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Reservacion reservacion = optionalReservacion.get();
+
+        // 2. Comprobar que el huésped exista
+        Huesped huesped = huespedCrudRepository
+                .findById(reservation.getGuestId())
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Guest not found: " + reservation.getGuestId()
+                        )
+                );
+
+        // 3. Actualizar los datos principales (maestro)
+        reservacion.setIdHuesped(huesped.getId());
+        reservacion.setFecha(reservation.getDate());
+        reservacion.setMedioPago(reservation.getPaymentMethod());
+        reservacion.setComentario(reservation.getComment());
+        reservacion.setEstado(reservation.getState());
+
+        // 4. Preparar los nuevos detalles recibidos
+        Map<Integer, com.tecnm.merida.hotel_backend.domain.ReservationItem>
+                itemsPorHabitacion = new HashMap<>();
+
+        for (var item : reservation.getItems()) {
+            itemsPorHabitacion.put(item.getRoomId(), item);
+        }
+
+        List<ReservacionHabitacion> detalles = reservacion.getHabitaciones();
+
+        if (detalles == null) {
+            detalles = new ArrayList<>();
+            reservacion.setHabitaciones(detalles);
+        }
+
+        // 5. Eliminar los detalles que ya no vienen en la actualización
+        detalles.removeIf(detalle ->
+                !itemsPorHabitacion.containsKey(
+                        detalle.getHabitacion().getIdHabitacion()
+                )
+        );
+
+        // 6. Actualizar los detalles existentes
+        Set<Integer> habitacionesExistentes = new HashSet<>();
+
+        for (ReservacionHabitacion detalle : detalles) {
+
+            Integer roomId = detalle.getHabitacion().getIdHabitacion();
+
+            var item = itemsPorHabitacion.get(roomId);
+
+            detalle.setNoches(item.getNights());
+            detalle.setTotal(item.getTotal());
+            detalle.setEstado(item.isActive());
+
+            habitacionesExistentes.add(roomId);
+        }
+
+        // 7. Agregar las habitaciones nuevas
+        for (var item : reservation.getItems()) {
+
+            if (habitacionesExistentes.contains(item.getRoomId())) {
+                continue;
+            }
+
+            Habitacion habitacion = habitacionCrudRepository
+                    .findById(item.getRoomId())
+                    .orElseThrow(() ->
+                            new IllegalArgumentException(
+                                    "Room not found: " + item.getRoomId()
+                            )
+                    );
+
+            ReservacionHabitacionPK idDetalle =
+                    new ReservacionHabitacionPK();
+
+            idDetalle.setIdHabitacion(habitacion.getIdHabitacion());
+
+            ReservacionHabitacion nuevoDetalle =
+                    new ReservacionHabitacion();
+
+            nuevoDetalle.setId(idDetalle);
+            nuevoDetalle.setNoches(item.getNights());
+            nuevoDetalle.setTotal(item.getTotal());
+            nuevoDetalle.setEstado(item.isActive());
+
+            nuevoDetalle.setReservacion(reservacion);
+            nuevoDetalle.setHabitacion(habitacion);
+
+            detalles.add(nuevoDetalle);
+        }
+
+        // 8. Guardar maestro y detalles
+        Reservacion updated =
+                reservacionCrudRepository.save(reservacion);
+
+        return Optional.of(
+                reservationMapper.toReservation(updated)
+        );
+    }
+
+    @Transactional
+    public boolean delete(int id) {
+
+        // 1. Buscar la reservación
+        Optional<Reservacion> optionalReservacion =
+                reservacionCrudRepository.findById(id);
+
+        if (optionalReservacion.isEmpty()) {
+            return false;
+        }
+
+        // 2. Eliminar el maestro
+        // CascadeType.ALL elimina también sus detalles
+        reservacionCrudRepository.delete(optionalReservacion.get());
+
+        return true;
     }
 }
